@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<meta name="description" content="句快:滑卡片背英文句型團塊。不背單字,背帶子句的完整句子——給準備會考、學測的你。">
+<meta name="theme-color" content="#1e40af">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%231e40af'/%3E%3Ctext x='32' y='44' font-size='36' text-anchor='middle' fill='white' font-family='sans-serif' font-weight='bold'%3E句%3C/text%3E%3C/svg%3E">
+<title>句快 — 滑出來的英文句型</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { height:100%; }
+  body {
+    font-family: "Helvetica Neue", Arial, "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+    background: var(--page-bg);
+    color: var(--page-ink);
+    transition: background .4s ease;
+    overflow: hidden;
+    touch-action: none;
+  }
+  body[data-theme="paper"] { --page-bg:#ece3d2; --page-ink:#2b2620; --page-line:#d5c9b0; }
+  body[data-theme="night"] { --page-bg:#0d0f16; --page-ink:#e8eaf2; --page-line:#262b3d; }
+  body[data-theme="swiss"] { --page-bg:#f4f4f4; --page-ink:#111111; --page-line:#cccccc; }
+
+  .app { height:100%; max-width:480px; margin:0 auto; display:flex; flex-direction:column; padding:14px 16px calc(18px + env(safe-area-inset-bottom)); }
+
+  header { display:flex; align-items:baseline; justify-content:space-between; flex-shrink:0; }
+  .brand { font-size:20px; font-weight:800; letter-spacing:.08em; }
+
+  .meta { flex-shrink:0; display:flex; justify-content:space-between; font-size:12px; opacity:.6; margin:10px 2px 4px; }
+  .bar { flex-shrink:0; height:3px; background:var(--page-line); border-radius:2px; overflow:hidden; }
+  .bar i { display:block; height:100%; width:0%; background:var(--page-ink); transition:width .3s ease; }
+
+  .deck { position:relative; flex:1; margin:16px 0 14px; perspective:1200px; min-height:0; }
+
+  .card {
+    position:absolute; inset:0;
+    border-radius: var(--radius);
+    transition: transform .25s ease, opacity .25s ease;
+    will-change: transform;
+  }
+  .card.under2 { transform: scale(.92) translateY(22px); z-index:1; pointer-events:none; }
+  .card.under1 { transform: scale(.96) translateY(11px); z-index:2; pointer-events:none; }
+  .card.top    { z-index:3; cursor:grab; }
+  .card.top.dragging { transition:none; cursor:grabbing; }
+  .card.fly-left  { transform: translateX(-130%) rotate(-18deg) !important; opacity:0; }
+  .card.fly-right { transform: translateX(130%) rotate(18deg) !important; opacity:0; }
+
+  .flip { position:relative; width:100%; height:100%; transform-style:preserve-3d; transition:transform .45s cubic-bezier(.2,.7,.25,1); }
+  .card.flipped .flip { transform: rotateY(180deg); }
+  .face {
+    position:absolute; inset:0; backface-visibility:hidden; -webkit-backface-visibility:hidden;
+    border-radius: var(--radius);
+    background: var(--card-bg); color: var(--card-ink);
+    border: var(--card-border);
+    box-shadow: var(--card-shadow);
+    display:flex; flex-direction:column;
+    padding:22px 22px 18px;
+    overflow:hidden;
+  }
+  .face.back { transform: rotateY(180deg); }
+
+  /* ---------- 風格 A:紙本手帖 ---------- */
+  .card.t-paper {
+    --radius:18px; --card-bg:#f9f4e8; --card-ink:#2b2620; --card-sub:#8a7f6b;
+    --card-border:1px solid #e0d5bd; --card-shadow:0 10px 30px rgba(80,60,20,.14);
+    --accent:#35597f; --chip-bg:#efe6d0; --chip-ink:#7a6a4d;
+    font-family: Georgia, "Noto Serif TC", "PMingLiU", serif;
+  }
+  .card.t-paper .face { background-image: repeating-linear-gradient(transparent 0 27px, rgba(120,100,60,.07) 27px 28px); }
+  .card.t-paper mark { background: #f3d9a0; color:inherit; padding:0 2px; border-radius:3px; box-decoration-break:clone; -webkit-box-decoration-break:clone; }
+  .card.t-paper .pattern { color:var(--accent); font-style:italic; }
+
+  /* ---------- 風格 B:夜自習 ---------- */
+  .card.t-night {
+    --radius:22px; --card-bg:#191d2b; --card-ink:#e8eaf2; --card-sub:#8b93ad;
+    --card-border:1px solid #2b3149; --card-shadow:0 14px 40px rgba(0,0,0,.5), 0 0 0 1px rgba(94,234,212,.06);
+    --accent:#5eead4; --chip-bg:#232941; --chip-ink:#9aa3c4;
+  }
+  .card.t-night mark { background:transparent; color:var(--accent); text-decoration:underline; text-underline-offset:4px; text-decoration-thickness:2px; }
+  .card.t-night .pattern { color:var(--accent); font-family:ui-monospace, "Cascadia Code", Consolas, monospace; font-size:15px; }
+
+  /* ---------- 風格 C:瑞士課表 ---------- */
+  .card.t-swiss {
+    --radius:0px; --card-bg:#ffffff; --card-ink:#111; --card-sub:#777;
+    --card-border:2px solid #111; --card-shadow:6px 6px 0 #111;
+    --accent:#1e40af; --chip-bg:#111; --chip-ink:#fff;
+    font-family:"Helvetica Neue", "Arial Narrow", Arial, "Noto Sans TC", sans-serif;
+  }
+  .card.t-swiss mark { background:transparent; color:inherit; font-weight:800; box-shadow: inset 0 -3px 0 var(--accent); }
+  .card.t-swiss .pattern { color:var(--accent); text-transform:none; font-weight:700; }
+  .card.t-swiss .chip { border-radius:0; letter-spacing:.15em; }
+
+  /* ---------- 卡面共用 ---------- */
+  .cardtop { display:flex; align-items:center; justify-content:space-between; margin-bottom:14px; flex-shrink:0; }
+  .chip { font-size:11px; letter-spacing:.08em; padding:4px 10px; border-radius:99px; background:var(--chip-bg); color:var(--chip-ink); }
+  .lv { font-size:11px; color:var(--card-sub); }
+  .pattern { font-size:16px; font-weight:700; margin-bottom:14px; flex-shrink:0; line-height:1.5; }
+  .sentence { font-size:clamp(19px, 5.6vw, 24px); line-height:1.62; flex:1; overflow-y:auto; overscroll-behavior:contain; }
+  .hint { flex-shrink:0; font-size:12px; color:var(--card-sub); text-align:center; margin-top:14px; }
+
+  .back .pattern { margin-bottom:10px; }
+  .backscroll { flex:1; overflow-y:auto; overscroll-behavior:contain; min-height:0; }
+  .seg { display:flex; gap:10px; align-items:baseline; padding:8px 0; border-bottom:1px dashed var(--card-sub); }
+  .seg:last-of-type { border-bottom:none; }
+  .seg b { font-size:15px; line-height:1.5; flex:1; }
+  .seg span { font-size:12px; color:var(--card-sub); flex-shrink:0; max-width:42%; white-space:normal; text-align:right; line-height:1.4; }
+  .zh { font-size:15px; line-height:1.7; margin-top:14px; }
+  .tipbox { margin-top:12px; font-size:13px; line-height:1.6; color:var(--card-sub); padding-top:10px; border-top:1px solid var(--chip-bg); }
+  .tipbox em { color:var(--accent); font-style:normal; font-weight:700; margin-right:6px; }
+
+  /* ---------- 贊助卡(預設關閉,ADS_ENABLED 打開) ---------- */
+  .card.is-ad .face { justify-content:flex-start; }
+  .ad-body { flex:1; display:flex; flex-direction:column; justify-content:center; gap:12px; }
+  .ad-brand { font-size:13px; letter-spacing:.12em; color:var(--card-sub); }
+  .ad-title { font-size:clamp(20px, 5.8vw, 26px); font-weight:800; line-height:1.4; }
+  .ad-desc { font-size:14px; line-height:1.6; color:var(--card-sub); }
+  .ad-cta {
+    align-self:flex-start; margin-top:6px; padding:12px 26px; font-size:15px; font-weight:700;
+    background:var(--accent); color:#fff; border-radius:4px;
+  }
+
+  .actions { flex-shrink:0; display:flex; gap:12px; }
+  .actions button {
+    flex:1; padding:15px 0; font-size:15px; font-weight:700; cursor:pointer; border-radius:14px;
+    border:1px solid var(--page-line); background:transparent; color:var(--page-ink);
+  }
+  .actions button:active { transform:scale(.97); }
+  .actions .yes { background:var(--page-ink); color:var(--page-bg); border-color:var(--page-ink); }
+
+  .summary { flex:1; display:none; flex-direction:column; justify-content:center; text-align:center; gap:10px; }
+  .summary .big { font-size:44px; font-weight:800; }
+  .summary p { font-size:15px; opacity:.75; line-height:1.7; }
+  .summary .sumbtns { margin-top:26px; display:flex; flex-direction:column; gap:10px; }
+  .summary button { padding:15px; font-size:15px; font-weight:700; border-radius:14px; cursor:pointer; border:1px solid var(--page-line); background:transparent; color:var(--page-ink); }
+  .summary button.primary { background:var(--page-ink); color:var(--page-bg); border-color:var(--page-ink); }
+
+  .intro { flex:1; display:none; flex-direction:column; justify-content:center; gap:14px; }
+  .intro h1 { font-size:26px; font-weight:800; line-height:1.5; }
+  .intro p { font-size:15px; line-height:1.8; opacity:.8; }
+  .intro button { margin-top:14px; padding:16px; font-size:16px; font-weight:700; border-radius:14px; cursor:pointer; border:none; background:var(--page-ink); color:var(--page-bg); }
+</style>
+</head>
+<body data-theme="swiss">
+<div class="app">
+  <header>
+    <div class="brand">句快</div>
+  </header>
+  <div class="meta"><span id="left-count"></span><span id="known-count"></span></div>
+  <div class="bar"><i id="bar"></i></div>
+
+  <div class="intro" id="intro">
+    <h1>不背單字,<br>背帶子句的完整句子。</h1>
+    <p>每張卡是一個會考、學測必考句型,配一句比單字書更長、更真實的例句。點卡片看拆解,右滑代表內化了,左滑等一下再練——同一個句型會換一句新的給你。</p>
+    <button id="intro-start">開始滑</button>
+  </div>
+
+  <div class="deck" id="deck"></div>
+
+  <div class="actions" id="actions">
+    <button class="no" id="btn-again">再練</button>
+    <button class="yes" id="btn-got">內化了</button>
+  </div>
+
+  <div class="summary" id="summary">
+    <div class="big" id="sum-num">0</div>
+    <p id="sum-text"></p>
+    <div class="sumbtns">
+      <button class="primary" id="sum-rest" style="display:none">只練還沒內化的</button>
+      <button id="sum-reset">全部重來</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const CARDS = [{"id":"until-that-v1","pattern_key":"until-that","category":"強調與虛主詞","pattern":"It was not until ~ that ~","level":2,"sentence":"It was not until the rain stopped that we realized how quiet the mountain had become.","highlight":["It was not until","that we realized"],"segments":[["It was not until the rain stopped","強調:拖到這個時間點"],["that we realized","主要動作才發生"],["how quiet the mountain had become","名詞子句,當 realized 的受詞"]],"zh":"直到雨停,我們才發現這座山變得多麼安靜。","tip":"作文寫轉折時刻的首選,把「直到…才…」整組搬進去。"},{"id":"it-takes-v1","pattern_key":"it-takes","category":"強調與虛主詞","pattern":"It takes ~ to ~","level":1,"sentence":"It takes real courage to admit in front of the whole class that you copied the homework.","highlight":["It takes real courage","to admit"],"segments":[["It takes real courage","虛主詞 It + 抽象名詞"],["to admit ~","真正的主詞:不定詞片語"],["that you copied the homework","admit 的受詞子句"]],"zh":"要在全班面前承認作業是抄的,需要真正的勇氣。","tip":"議論文萬用開頭:It takes X to Y,X 換成任何抽象名詞。"},{"id":"what-is-that-v1","pattern_key":"what-is-that","category":"名詞子句","pattern":"What ~ is that ~","level":2,"sentence":"What surprised everyone was that the quietest student in class turned out to be the best speaker.","highlight":["What surprised everyone","was that"],"segments":[["What surprised everyone","What 名詞子句當主詞"],["was that ~","be 動詞後接 that 子句"],["turned out to be the best speaker","子句內動詞片語:結果竟是"]],"zh":"讓大家意外的是,班上最安靜的學生竟然是最會演講的人。","tip":"想強調重點時,把普通句改寫成 What ~ is that ~,層次立刻不同。"},{"id":"whether-v1","pattern_key":"whether","category":"名詞子句","pattern":"Whether ~ depends on ~","level":2,"sentence":"Whether we win the championship game tomorrow depends on how well everyone on the team sleeps tonight.","highlight":["Whether we win","depends on how"],"segments":[["Whether we win the championship game tomorrow","whether 子句當主詞:能不能贏"],["depends on","主要動詞"],["how well everyone on the team sleeps tonight","間接問句當受詞"]],"zh":"明天冠軍賽能不能贏,取決於今晚全隊睡得好不好。","tip":"一句塞兩個子句:whether 開頭、how 收尾,翻譯題很愛考。"},{"id":"indirect-q-v1","pattern_key":"indirect-q","category":"名詞子句","pattern":"疑問詞 + S + V(間接問句)","level":1,"sentence":"Nobody could explain why the classroom clock had been ten minutes fast for three whole years.","highlight":["why the classroom clock had been"],"segments":[["Nobody could explain","主句"],["why the classroom clock had been ten minutes fast","間接問句:疑問詞後面不倒裝"],["for three whole years","一段時間,搭配過去完成式"]],"zh":"沒有人能解釋,教室的時鐘為什麼整整快了三年十分鐘。","tip":"間接問句最常錯在語序:why 後面直接接主詞,不要再倒裝。"},{"id":"which-nonres-v1","pattern_key":"which-nonres","category":"形容詞子句","pattern":"~, which ~,(非限定)","level":2,"sentence":"The novel, which had been rejected by twelve publishers, eventually sold more than a million copies.","highlight":["which had been rejected"],"segments":[["The novel","主詞"],["which had been rejected by twelve publishers","非限定關係子句:補充它的遭遇"],["eventually sold more than a million copies","主要動詞片語"]],"zh":"這本小說曾被十二家出版社退稿,最後賣出超過一百萬本。","tip":"主詞後面插一段 which 子句,句子立刻從國中變高中。逗點不能省。"},{"id":"where-v1","pattern_key":"where","category":"形容詞子句","pattern":"名詞 + where ~","level":1,"sentence":"The night market where my parents first met is being torn down at the end of this month.","highlight":["where my parents first met"],"segments":[["The night market","主詞"],["where my parents first met","關係副詞子句:在那裡發生的事"],["is being torn down","現在進行被動:正在被拆"]],"zh":"我爸媽第一次見面的那個夜市,這個月底就要被拆掉了。","tip":"地點名詞 + where 子句,比 in which 自然,敘事開場好用。"},{"id":"omit-rel-v1","pattern_key":"omit-rel","category":"形容詞子句","pattern":"名詞 + (that) S + V(關代省略)","level":2,"sentence":"The advice my homeroom teacher gave me before the exam turned out to matter more than the exam itself.","highlight":["The advice my homeroom teacher gave me"],"segments":[["The advice (that) my homeroom teacher gave me","受格關代省略:名詞後直接接子句"],["before the exam","時間片語"],["turned out to matter more than the exam itself","主要動詞:結果更重要"]],"zh":"導師在大考前給我的那句建議,後來比考試本身更重要。","tip":"閱讀時看到「名詞+主詞+動詞」連發,就是關代被省略了。"},{"id":"although-v1","pattern_key":"although","category":"副詞子句","pattern":"Although ~, S + V","level":1,"sentence":"Although everyone kept telling her the plan would fail, she practiced every night until her hands hurt.","highlight":["Although everyone kept telling her"],"segments":[["Although everyone kept telling her the plan would fail","讓步子句,裡面還藏一個受詞子句"],["she practiced every night","主句"],["until her hands hurt","時間子句:練到什麼程度"]],"zh":"雖然大家一直說這計畫會失敗,她還是每晚練到手痛。","tip":"Although 開頭,後面不能再加 but。考試年年考這一點。"},{"id":"unless-v1","pattern_key":"unless","category":"副詞子句","pattern":"Unless ~, S + will ~","level":1,"sentence":"Unless you read the question twice, you will keep making the same careless mistakes on every test.","highlight":["Unless you read the question twice"],"segments":[["Unless you read the question twice","條件子句:除非,用現在式"],["you will keep making the same careless mistakes","主句:否則就會一直"],["on every test","範圍"]],"zh":"除非你把題目讀兩遍,不然每次考試都會犯一樣的粗心錯。","tip":"Unless = if not,子句用現在式代替未來式。"},{"id":"while-v1","pattern_key":"while","category":"副詞子句","pattern":"While ~, S + V(對比)","level":2,"sentence":"While her classmates memorized word lists, she copied whole sentences into her notebook again and again.","highlight":["While her classmates memorized"],"segments":[["While her classmates memorized word lists","對比子句:別人在做的事"],["she copied whole sentences into her notebook","主句:她做的事"],["again and again","頻率收尾"]],"zh":"當同學都在背單字表時,她一遍又一遍把整個句子抄進筆記本。","tip":"While 不只表時間,更常拿來對比兩件事,議論文對比段必備。"},{"id":"as-if-v1","pattern_key":"as-if","category":"副詞子句","pattern":"~ as if + 過去完成式","level":3,"sentence":"He talks about the ocean as if he had sailed around the world, but he has never left this city.","highlight":["as if he had sailed"],"segments":[["He talks about the ocean","主句"],["as if he had sailed around the world","as if + 過去完成式:與事實相反"],["but he has never left this city","現在完成式點破事實"]],"zh":"他聊起海來好像環遊過世界,但他其實從沒離開過這座城市。","tip":"as if 接假設語氣,時態往回退一格,「裝模作樣」的語氣就出來了。"},{"id":"having-pp-v1","pattern_key":"having-pp","category":"分詞構句","pattern":"Having + p.p., ~","level":2,"sentence":"Having missed the last train, we spent the whole night in the convenience store beside the station.","highlight":["Having missed the last train"],"segments":[["Having missed the last train","完成式分詞構句:先發生的事"],["we spent the whole night","主句"],["in the convenience store beside the station","地點片語"]],"zh":"錯過了末班車,我們在車站旁的超商待了一整晚。","tip":"兩件事有先後,前面那件用 Having + p.p. 開頭,一句抵兩句。"},{"id":"ving-open-v1","pattern_key":"ving-open","category":"分詞構句","pattern":"V-ing ~, S + V","level":1,"sentence":"Standing at the back of the crowded MRT car, I finished reviewing every note on my phone.","highlight":["Standing at the back"],"segments":[["Standing at the back of the crowded MRT car","分詞構句:同時的狀態"],["I finished reviewing every note","主句"],["on my phone","工具"]],"zh":"站在擁擠捷運車廂的最後面,我用手機把所有筆記複習完了。","tip":"主詞相同的兩句,把其中一句砍頭變 V-ing,馬上像高手寫的。"},{"id":"not-only-v1","pattern_key":"not-only","category":"倒裝","pattern":"Not only did ~, but ~ also ~","level":2,"sentence":"Not only did the typhoon cancel the concert, but it also flooded the streets we walk down every day.","highlight":["Not only did the typhoon cancel","but it also flooded"],"segments":[["Not only did the typhoon cancel the concert","Not only 開頭,主句必須倒裝"],["but it also flooded the streets","but also 接第二件事"],["(that) we walk down every day","關代省略,修飾 streets"]],"zh":"颱風不但讓演唱會取消,還淹了我們每天走的那幾條街。","tip":"Not only 放句首必倒裝,學測翻譯的常客。"},{"id":"no-sooner-v1","pattern_key":"no-sooner","category":"倒裝","pattern":"No sooner had ~ than ~","level":3,"sentence":"No sooner had he opened his umbrella than the wind turned it inside out in front of everyone.","highlight":["No sooner had he opened","than the wind turned"],"segments":[["No sooner had he opened his umbrella","No sooner + 過去完成式倒裝"],["than the wind turned it inside out","than 接著發生的事,過去簡單式"],["in front of everyone","地點:尷尬加倍"]],"zh":"他才剛撐開傘,風就當著所有人的面把傘吹翻了。","tip":"「一…就…」的最高級寫法:前句過去完成、後句過去簡單。"},{"id":"only-when-v1","pattern_key":"only-when","category":"倒裝","pattern":"Only when ~ did ~","level":3,"sentence":"Only when the power went out did we notice how loud the old refrigerator had always been.","highlight":["Only when the power went out","did we notice"],"segments":[["Only when the power went out","Only + 時間子句放句首"],["did we notice","主句被迫倒裝"],["how loud the old refrigerator had always been","名詞子句當受詞"]],"zh":"直到停電,我們才注意到那台舊冰箱一直以來有多吵。","tip":"Only + 副詞開頭,主句要倒裝;和 It was not until 是兄弟句型。"},{"id":"the-more-v1","pattern_key":"the-more","category":"比較與程度","pattern":"The 比較級 ~, the 比較級 ~","level":2,"sentence":"The more time I spend with my grandmother, the more I understand why she never throws anything away.","highlight":["The more time I spend","the more I understand"],"segments":[["The more time I spend with my grandmother","前半:程度往上"],["the more I understand","後半:跟著變化"],["why she never throws anything away","間接問句當受詞"]],"zh":"和奶奶相處的時間越多,我越明白她為什麼什麼都捨不得丟。","tip":"雙 the 比較級:兩邊都把比較級提到句首,剩下照常寫。"},{"id":"so-that-v1","pattern_key":"so-that","category":"比較與程度","pattern":"so ~ that ~","level":1,"sentence":"The line outside the bubble tea shop was so long that we gave up and walked to the one across the street.","highlight":["so long that"],"segments":[["The line outside the bubble tea shop was so long","so + 形容詞:程度"],["that we gave up","that 子句:導致的結果"],["and walked to the one across the street","the one 代替前面的 shop"]],"zh":"手搖店外面隊伍排太長,我們放棄,走去對面那家。","tip":"so ~ that ~ 寫結果,that 後面是完整句;別和 too ~ to 搞混。"},{"id":"too-to-v1","pattern_key":"too-to","category":"比較與程度","pattern":"too ~ for ~ to ~","level":1,"sentence":"The instructions were too complicated for anyone to follow without watching the video at least twice.","highlight":["too complicated for anyone to follow"],"segments":[["The instructions were too complicated","too + 形容詞:超過限度"],["for anyone to follow","for + 人 + to V:誰做不到"],["without watching the video at least twice","without + V-ing 的條件"]],"zh":"說明書複雜到不看兩遍影片根本沒人跟得上。","tip":"too ~ to 本身就含否定,後面不要再畫蛇添足加 not。"},{"id":"if-had-pp-v1","pattern_key":"if-had-pp","category":"假設語氣","pattern":"If ~ had p.p., ~ would have p.p.","level":2,"sentence":"If I had known the test would cover the entire book, I would have started studying weeks earlier.","highlight":["If I had known","would have started"],"segments":[["If I had known the test would cover the entire book","與過去事實相反:had + p.p.,裡面還有受詞子句"],["I would have started studying","主句:would have + p.p."],["weeks earlier","比較:提早幾週"]],"zh":"早知道整本書都要考,我幾週前就會開始讀了。","tip":"過去的後悔專用:兩邊各退一步,had p.p. 配 would have p.p.。"},{"id":"gerund-subj-v1","pattern_key":"gerund-subj","category":"動狀詞團塊","pattern":"V-ing ~ + 單數動詞","level":1,"sentence":"Getting up at five every morning sounds painful, but it gives me two quiet hours nobody can take away.","highlight":["Getting up at five every morning"],"segments":[["Getting up at five every morning","動名詞片語當主詞,視為單數"],["sounds painful","主要動詞一"],["but it gives me two quiet hours (that) nobody can take away","對比 + 關代省略"]],"zh":"每天五點起床聽起來很痛苦,但它給了我兩小時誰也拿不走的安靜。","tip":"V-ing 當主詞,動詞用單數;寫習慣類作文的好開頭。"},{"id":"despite-v1","pattern_key":"despite","category":"動狀詞團塊","pattern":"Despite + V-ing, ~","level":2,"sentence":"Despite having lived in Taipei for ten years, he still gets lost every time he leaves the MRT station.","highlight":["Despite having lived in Taipei"],"segments":[["Despite having lived in Taipei for ten years","Despite + 完成式動名詞"],["he still gets lost","主句"],["every time he leaves the MRT station","every time 引導時間子句"]],"zh":"儘管在台北住了十年,他每次走出捷運站還是會迷路。","tip":"Despite 後面只能接名詞或 V-ing;想接完整子句,改用 although。"},{"id":"have-sb-v1","pattern_key":"have-sb","category":"動狀詞團塊","pattern":"have + 人 + 原形 V(使役)","level":1,"sentence":"The coach had us run the same drill so many times that we could finish it with our eyes closed.","highlight":["had us run"],"segments":[["The coach had us run the same drill","使役 have + 受詞 + 原形動詞"],["so many times that ~","程度 + 結果,一句雙句型"],["we could finish it with our eyes closed","結果子句"]],"zh":"教練讓我們把同一套動作練了無數次,多到我們閉著眼都能做完。","tip":"have/make/let + 人 + 原形動詞,不加 to。"},{"id":"until-that-v2","pattern_key":"until-that","category":"強調與虛主詞","pattern":"It was not until ~ that ~","level":2,"sentence":"It was not until my third year of cram school that I finally understood why grammar rules never stuck in my head.","highlight":["It was not until","that I finally understood"],"segments":[["It was not until my third year of cram school","強調:拖了這麼久"],["that I finally understood","主要動作才發生"],["why grammar rules never stuck in my head","間接問句當受詞"]],"zh":"直到補習班第三年,我才終於明白為什麼文法規則我總是記不住。","tip":"until 後面接時間名詞片語也通,不一定要接子句。"},{"id":"it-takes-v2","pattern_key":"it-takes","category":"強調與虛主詞","pattern":"It takes ~ to ~","level":1,"sentence":"It takes more than good luck to pass an exam that half the school has failed twice.","highlight":["It takes more than good luck","to pass"],"segments":[["It takes more than good luck","虛主詞 It + 比較:不只靠運氣"],["to pass an exam","真正的主詞:不定詞片語"],["that half the school has failed twice","關係子句修飾 exam"]],"zh":"要通過一場半個學校都考砸過兩次的考試,光靠好運是不夠的。","tip":"It takes more than X to Y:否定「只靠 X」的高階寫法。"},{"id":"what-is-that-v2","pattern_key":"what-is-that","category":"名詞子句","pattern":"What ~ is that ~","level":2,"sentence":"What my parents never say out loud is that they check my grades before they check the weather.","highlight":["What my parents never say out loud","is that"],"segments":[["What my parents never say out loud","What 名詞子句當主詞"],["is that ~","be 動詞後接 that 子句"],["they check my grades before they check the weather","子句內還藏一個 before 子句"]],"zh":"我爸媽從不明說的是,他們看我的成績比看天氣還勤。","tip":"把「沒說出口的事」放進 What 子句,文章立刻有故事感。"},{"id":"whether-v2","pattern_key":"whether","category":"名詞子句","pattern":"Whether ~ depends on ~","level":2,"sentence":"Whether the typhoon day becomes a makeup class depends on how the principal feels about the schedule.","highlight":["Whether the typhoon day becomes","depends on how"],"segments":[["Whether the typhoon day becomes a makeup class","whether 子句當主詞"],["depends on","主要動詞"],["how the principal feels about the schedule","間接問句當受詞"]],"zh":"颱風假要不要補課,取決於校長對課表的想法。","tip":"whether 主詞 + depends on + 間接問句,整組固定搭配直接背。"},{"id":"indirect-q-v2","pattern_key":"indirect-q","category":"名詞子句","pattern":"疑問詞 + S + V(間接問句)","level":1,"sentence":"The teacher asked us where the missing chalk had gone, and nobody dared to look at the back row.","highlight":["where the missing chalk had gone"],"segments":[["The teacher asked us","主句"],["where the missing chalk had gone","間接問句:疑問詞後不倒裝"],["and nobody dared to look at the back row","對等子句:現場反應"]],"zh":"老師問我們粉筆到底去了哪裡,沒有人敢看最後一排。","tip":"ask、wonder、explain 後面接間接問句,語序都是疑問詞+主詞+動詞。"},{"id":"which-nonres-v2","pattern_key":"which-nonres","category":"形容詞子句","pattern":"~, which ~,(非限定)","level":2,"sentence":"Our class pet turtle, which has survived three homeroom teachers, is probably the calmest member of the school.","highlight":["which has survived three homeroom teachers"],"segments":[["Our class pet turtle","主詞"],["which has survived three homeroom teachers","非限定關係子句:補充牠的資歷"],["is probably the calmest member of the school","主要動詞片語"]],"zh":"我們班的寵物烏龜歷經三任導師,大概是全校最淡定的成員。","tip":"非限定 which 子句拿來塞幽默或補充,兩個逗點是它的框。"},{"id":"where-v2","pattern_key":"where","category":"形容詞子句","pattern":"名詞 + where ~","level":1,"sentence":"The corner seat where I hid my comic books is now taken by the hardest-working student in class.","highlight":["where I hid my comic books"],"segments":[["The corner seat","主詞"],["where I hid my comic books","關係副詞子句:那裡發生過的事"],["is now taken by the hardest-working student in class","被動語態:現在的狀況"]],"zh":"我以前藏漫畫的那個角落座位,現在坐著全班最用功的同學。","tip":"地點 + where 子句 + 今昔對比,記敘文的好句型。"},{"id":"omit-rel-v2","pattern_key":"omit-rel","category":"形容詞子句","pattern":"名詞 + (that) S + V(關代省略)","level":2,"sentence":"The song everyone hummed during cleanup time became the unofficial anthem of our graduating class.","highlight":["The song everyone hummed"],"segments":[["The song (that) everyone hummed during cleanup time","受格關代省略"],["became","主要動詞"],["the unofficial anthem of our graduating class","主詞補語"]],"zh":"打掃時間大家都在哼的那首歌,成了我們畢業班的非官方班歌。","tip":"名詞+主詞+動詞連發就是關代省略;自己寫作文也可以省。"},{"id":"although-v2","pattern_key":"although","category":"副詞子句","pattern":"Although ~, S + V","level":1,"sentence":"Although the recipe looked simple on the video, our home economics class filled the whole floor with smoke.","highlight":["Although the recipe looked simple"],"segments":[["Although the recipe looked simple on the video","讓步子句:原本的預期"],["our home economics class filled the whole floor with smoke","主句:翻車的現實"]],"zh":"雖然影片裡的食譜看起來很簡單,我們家政課還是讓整層樓都是煙。","tip":"Although 接「預期」、主句接「現實」,反差感自帶笑點。"},{"id":"unless-v2","pattern_key":"unless","category":"副詞子句","pattern":"Unless ~, S + will ~","level":1,"sentence":"Unless someone waters the plants over summer vacation, the classroom garden will not survive until September.","highlight":["Unless someone waters the plants"],"segments":[["Unless someone waters the plants over summer vacation","條件子句:除非"],["the classroom garden will not survive","主句:否則的後果"],["until September","時間終點"]],"zh":"除非暑假有人幫忙澆水,不然教室的小花圃撐不到九月。","tip":"Unless 子句用現在式,主句用未來式,兩邊時態別對調。"},{"id":"while-v2","pattern_key":"while","category":"副詞子句","pattern":"While ~, S + V(對比)","level":2,"sentence":"While the first row copied every word on the board, the last row was quietly voting on lunch options.","highlight":["While the first row copied"],"segments":[["While the first row copied every word on the board","對比子句:前排在做的事"],["the last row was quietly voting on lunch options","主句:後排在做的事"]],"zh":"當第一排把黑板上每個字都抄下來時,最後一排正在偷偷表決午餐吃什麼。","tip":"While 對比兩群人,前後主詞不同,畫面感就出來了。"},{"id":"as-if-v2","pattern_key":"as-if","category":"副詞子句","pattern":"~ as if + 過去完成式","level":3,"sentence":"My brother describes his three-day trip to Tokyo as if he had grown up there, complete with restaurant recommendations.","highlight":["as if he had grown up there"],"segments":[["My brother describes his three-day trip to Tokyo","主句"],["as if he had grown up there","as if + 過去完成式:與事實相反"],["complete with restaurant recommendations","補充:還附餐廳名單"]],"zh":"我哥講他三天的東京行,好像從小在那長大一樣,還附餐廳推薦。","tip":"as if + had p.p. 專門用來吐槽「講得跟真的一樣」。"},{"id":"having-pp-v2","pattern_key":"having-pp","category":"分詞構句","pattern":"Having + p.p., ~","level":2,"sentence":"Having forgotten the deadline entirely, I wrote the whole report during lunch break with one hand on my bento.","highlight":["Having forgotten the deadline entirely"],"segments":[["Having forgotten the deadline entirely","完成式分詞構句:先發生的慘劇"],["I wrote the whole report during lunch break","主句"],["with one hand on my bento","with 片語:狼狽的細節"]],"zh":"完全忘了截止日,我午休用一隻手扶著便當寫完了整份報告。","tip":"Having + p.p. 交代前因,主句寫後果,一句講完一個事故。"},{"id":"ving-open-v2","pattern_key":"ving-open","category":"分詞構句","pattern":"V-ing ~, S + V","level":1,"sentence":"Waiting for the typhoon updates on television, the whole family kept refreshing three different weather apps.","highlight":["Waiting for the typhoon updates"],"segments":[["Waiting for the typhoon updates on television","分詞構句:同時的狀態"],["the whole family kept refreshing three different weather apps","主句"]],"zh":"一邊等電視播颱風動態,全家人一邊狂刷三個不同的氣象 App。","tip":"分詞構句的主詞要跟主句一致,別讓「電視」變成在等的人。"},{"id":"not-only-v2","pattern_key":"not-only","category":"倒裝","pattern":"Not only did ~, but ~ also ~","level":2,"sentence":"Not only did our team lose the friendly match, but we also managed to break the school's only scoreboard.","highlight":["Not only did our team lose","but we also managed"],"segments":[["Not only did our team lose the friendly match","Not only 開頭,主句倒裝"],["but we also managed to break the school's only scoreboard","but also 接第二件慘事"]],"zh":"我們隊不但輸了友誼賽,還順便弄壞了學校唯一的計分板。","tip":"兩件壞事連發用 Not only 倒裝,語氣比 and 強十倍。"},{"id":"no-sooner-v2","pattern_key":"no-sooner","category":"倒裝","pattern":"No sooner had ~ than ~","level":3,"sentence":"No sooner had the bell rung than the hallway filled with students racing toward the fried chicken stand.","highlight":["No sooner had the bell rung","than the hallway filled"],"segments":[["No sooner had the bell rung","No sooner + 過去完成式倒裝"],["than the hallway filled with students","than 接著發生的事"],["racing toward the fried chicken stand","分詞片語修飾 students"]],"zh":"鐘聲才剛響,走廊立刻擠滿衝向雞排攤的學生。","tip":"No sooner 開頭必倒裝;than 後面用過去簡單式。"},{"id":"only-when-v2","pattern_key":"only-when","category":"倒裝","pattern":"Only when ~ did ~","level":3,"sentence":"Only when I saw my name on the tryout list did I believe that months of early practice had paid off.","highlight":["Only when I saw my name","did I believe"],"segments":[["Only when I saw my name on the tryout list","Only + 時間子句放句首"],["did I believe","主句被迫倒裝"],["that months of early practice had paid off","that 子句當受詞"]],"zh":"直到在選拔名單上看到自己的名字,我才相信幾個月的晨練沒有白費。","tip":"Only when 開頭主句要倒裝;寫「努力有回報」的場景超好用。"},{"id":"the-more-v2","pattern_key":"the-more","category":"比較與程度","pattern":"The 比較級 ~, the 比較級 ~","level":2,"sentence":"The longer the meeting dragged on, the more creative everyone's excuses for leaving early became.","highlight":["The longer the meeting dragged on","the more creative"],"segments":[["The longer the meeting dragged on","前半:時間拖越久"],["the more creative everyone's excuses for leaving early became","後半:藉口越有創意"]],"zh":"會議拖得越久,大家提早離開的藉口就越有創意。","tip":"雙 the 比較級不限 more:longer、worse、happier 都能上。"},{"id":"so-that-v2","pattern_key":"so-that","category":"比較與程度","pattern":"so ~ that ~","level":1,"sentence":"The midterm math section was so tricky that even the teacher paused twice while explaining the answer key.","highlight":["so tricky that"],"segments":[["The midterm math section was so tricky","so + 形容詞:程度"],["that even the teacher paused twice","that 子句:誇張的結果"],["while explaining the answer key","時間片語"]],"zh":"期中考數學難到連老師講解答時都停頓了兩次。","tip":"so ~ that + even ~,把「連誰都…」塞進結果,誇飾自然不做作。"},{"id":"too-to-v2","pattern_key":"too-to","category":"比較與程度","pattern":"too ~ for ~ to ~","level":1,"sentence":"The instructions on the cup noodle were too faded for us to tell whether three minutes meant before or after stirring.","highlight":["too faded for us to tell"],"segments":[["The instructions on the cup noodle were too faded","too + 形容詞:超過限度"],["for us to tell","for + 人 + to V"],["whether three minutes meant before or after stirring","whether 子句當受詞"]],"zh":"泡麵杯上的說明褪色到我們看不出三分鐘是攪拌前還是攪拌後。","tip":"too ~ to 後面還能接 whether 子句,一句疊兩個考點。"},{"id":"if-had-pp-v2","pattern_key":"if-had-pp","category":"假設語氣","pattern":"If ~ had p.p., ~ would have p.p.","level":2,"sentence":"If we had checked the weather forecast before the field trip, half the class would not have shown up in white shoes.","highlight":["If we had checked","would not have shown up"],"segments":[["If we had checked the weather forecast before the field trip","與過去事實相反:had + p.p."],["half the class would not have shown up in white shoes","主句:would have + p.p. 的否定"]],"zh":"如果出發前查過天氣預報,半個班就不會穿白鞋來校外教學了。","tip":"主句加 not 寫「就不會…」,假設語氣的否定版一樣常考。"},{"id":"gerund-subj-v2","pattern_key":"gerund-subj","category":"動狀詞團塊","pattern":"V-ing ~ + 單數動詞","level":1,"sentence":"Sharing one charger among four classmates during exam week tests a friendship more than any group project ever could.","highlight":["Sharing one charger among four classmates"],"segments":[["Sharing one charger among four classmates during exam week","動名詞片語當主詞,視為單數"],["tests a friendship","主要動詞"],["more than any group project ever could","比較:比分組報告更考驗"]],"zh":"考試週四個同學共用一顆充電器,比任何分組報告都考驗友情。","tip":"V-ing 主詞 + 比較級收尾,議論文開頭的高級組合。"},{"id":"despite-v2","pattern_key":"despite","category":"動狀詞團塊","pattern":"Despite + V-ing, ~","level":2,"sentence":"Despite practicing the speech twenty times in front of the mirror, she forgot her opening line the moment the microphone turned on.","highlight":["Despite practicing the speech twenty times"],"segments":[["Despite practicing the speech twenty times in front of the mirror","Despite + V-ing:努力的部分"],["she forgot her opening line","主句:結果"],["the moment the microphone turned on","the moment 引導時間子句"]],"zh":"儘管對著鏡子練了二十次,麥克風一開她還是忘了第一句。","tip":"the moment = as soon as,接在主句後面補「就在那一刻」。"},{"id":"have-sb-v2","pattern_key":"have-sb","category":"動狀詞團塊","pattern":"have + 人 + 原形 V(使役)","level":1,"sentence":"Our homeroom teacher had every student write an apology letter after the water balloon incident reached the principal's office.","highlight":["had every student write"],"segments":[["Our homeroom teacher had every student write an apology letter","使役 have + 受詞 + 原形動詞"],["after the water balloon incident reached the principal's office","after 時間子句:事件背景"]],"zh":"水球事件鬧到校長室後,導師讓全班每個人都寫了一封道歉信。","tip":"使役 have 後接原形;換成 get 就要加 to(get sb to V)。"},{"id":"cleft-it-v1","pattern_key":"cleft-it","category":"強調與虛主詞","pattern":"It is ~ that ~(分裂句強調)","level":2,"sentence":"It is the students who ask questions after class that end up remembering the lesson months later.","highlight":["It is the students","that end up remembering"],"segments":[["It is the students who ask questions after class","It is + 被強調的部分"],["that end up remembering the lesson months later","that 引導其餘部分"]],"zh":"會在下課後發問的那些學生,才是幾個月後還記得課程內容的人。","tip":"It is X that Y:把想強調的 X 抽出來放中間,其餘塞進 that 子句。"},{"id":"cleft-it-v2","pattern_key":"cleft-it","category":"強調與虛主詞","pattern":"It is ~ that ~(分裂句強調)","level":2,"sentence":"It was her calm voice, not the loud arguments, that finally convinced the whole committee to agree.","highlight":["It was her calm voice","that finally convinced"],"segments":[["It was her calm voice, not the loud arguments","It is 的過去式,強調對比"],["that finally convinced the whole committee to agree","that 引導其餘部分"]],"zh":"最後說服整個委員會點頭的,是她平靜的聲音,而不是大聲的爭論。","tip":"分裂句可搭 not A but B 做對比,強調「是這個不是那個」。"},{"id":"find-it-v1","pattern_key":"find-it","category":"強調與虛主詞","pattern":"find/make it + 形容詞 + to V","level":2,"sentence":"Most students find it nearly impossible to stay awake during the first class right after lunch.","highlight":["find it nearly impossible","to stay awake"],"segments":[["Most students find it nearly impossible","find + 虛受詞 it + 形容詞"],["to stay awake during the first class","真正的受詞:不定詞片語"],["right after lunch","時間片語"]],"zh":"大多數學生覺得午餐後第一節課要保持清醒幾乎是不可能的。","tip":"find/make/think it + 形容詞 + to V,it 是假受詞,真受詞是後面的不定詞。"},{"id":"find-it-v2","pattern_key":"find-it","category":"強調與虛主詞","pattern":"find/make it + 形容詞 + to V","level":2,"sentence":"The new rules made it much harder for us to sneak snacks into the afternoon study hall.","highlight":["made it much harder","to sneak snacks"],"segments":[["The new rules made it much harder","make + 虛受詞 it + 形容詞"],["for us to sneak snacks","for + 人 + to V:真受詞"],["into the afternoon study hall","地點片語"]],"zh":"新規定讓我們要把零食偷帶進下午自習室變得困難許多。","tip":"make it + 形容詞 + for 人 + to V:誰做某事變得如何。"},{"id":"fact-that-v1","pattern_key":"fact-that","category":"名詞子句","pattern":"The fact that ~","level":2,"sentence":"The fact that she practiced every single morning explains why nobody was surprised when she won.","highlight":["The fact that she practiced"],"segments":[["The fact that she practiced every single morning","The fact that + 同位語子句,當主詞"],["explains","主要動詞"],["why nobody was surprised when she won","間接問句當受詞,裡面還有 when 子句"]],"zh":"她每天早上都練習這件事,說明了為什麼她得獎時沒有人感到意外。","tip":"The fact that 後面接完整句子,整組當名詞用(主詞或受詞)。"},{"id":"fact-that-v2","pattern_key":"fact-that","category":"名詞子句","pattern":"The fact that ~","level":2,"sentence":"We often ignore the fact that a short afternoon nap can save an entire evening of study.","highlight":["the fact that a short afternoon nap can save"],"segments":[["We often ignore","主句"],["the fact that a short afternoon nap can save an entire evening of study","the fact that 同位語子句,當受詞"]],"zh":"我們常常忽略一件事:一個短短的午覺就能救回一整個晚上的讀書效率。","tip":"the fact that 也能當受詞,擺在動詞後面接完整句。"},{"id":"wh-to-v1","pattern_key":"wh-to","category":"名詞子句","pattern":"疑問詞 + to V","level":1,"sentence":"Nobody bothered to tell the transfer student where to line up, so he stood alone by the door.","highlight":["where to line up"],"segments":[["Nobody bothered to tell the transfer student","主句"],["where to line up","疑問詞 + 不定詞,當受詞"],["so he stood alone by the door","結果子句"]],"zh":"沒有人費心告訴那個轉學生要在哪裡排隊,於是他一個人站在門邊。","tip":"疑問詞 + to V(where to go, how to do)等於一個名詞子句,可當受詞。"},{"id":"wh-to-v2","pattern_key":"wh-to","category":"名詞子句","pattern":"疑問詞 + to V","level":1,"sentence":"The hardest part of the group project was deciding who to blame for the missing slides.","highlight":["deciding who to blame"],"segments":[["The hardest part of the group project was","主句 + be 動詞"],["deciding who to blame for the missing slides","動名詞 + 疑問詞不定詞:當主詞補語"]],"zh":"這次分組報告最難的部分,是決定該怪誰弄丟了那幾張投影片。","tip":"who/what/how + to V 可以接在動名詞後面,一起當名詞用。"},{"id":"whose-v1","pattern_key":"whose","category":"形容詞子句","pattern":"名詞 + whose ~","level":2,"sentence":"The classmate whose handwriting looks like printed text always gets asked to write on the blackboard.","highlight":["whose handwriting looks like printed text"],"segments":[["The classmate","主詞"],["whose handwriting looks like printed text","whose 引導的所有格關係子句"],["always gets asked to write on the blackboard","主要動詞片語:被動"]],"zh":"那個字跡像印刷體的同學,總是被叫去黑板上寫字。","tip":"whose = 的,連接兩句共有的所有關係,後面直接接名詞。"},{"id":"whose-v2","pattern_key":"whose","category":"形容詞子句","pattern":"名詞 + whose ~","level":2,"sentence":"We finally found the student whose water bottle had been leaking onto the shared textbooks all week.","highlight":["whose water bottle had been leaking"],"segments":[["We finally found the student","主句"],["whose water bottle had been leaking onto the shared textbooks","whose 所有格關係子句 + 過去完成進行式"],["all week","一段時間"]],"zh":"我們終於找到那個整週水壺一直漏水到公用課本上的同學。","tip":"whose 後面接的名詞是被擁有的東西,再接動詞。"},{"id":"those-who-v1","pattern_key":"those-who","category":"形容詞子句","pattern":"Those who ~","level":2,"sentence":"Those who copied the answers without understanding them struggled the most on the final exam.","highlight":["Those who copied the answers"],"segments":[["Those who copied the answers without understanding them","Those who + 子句:當主詞的那群人"],["struggled the most on the final exam","主要動詞片語"]],"zh":"那些不理解就抄答案的人,在期末考時最吃力。","tip":"Those who = 那些…的人,整組當主詞,動詞用複數。"},{"id":"those-who-v2","pattern_key":"those-who","category":"形容詞子句","pattern":"Those who ~","level":2,"sentence":"The teacher quietly rewards those who stay behind to wipe the boards without being asked.","highlight":["those who stay behind"],"segments":[["The teacher quietly rewards","主句"],["those who stay behind to wipe the boards","those who + 子句:當受詞"],["without being asked","分詞片語:沒被要求就做"]],"zh":"老師會默默獎勵那些沒人要求就留下來擦黑板的學生。","tip":"those who 也能當受詞,放在動詞後面。"},{"id":"so-that-purpose-v1","pattern_key":"so-that-purpose","category":"副詞子句","pattern":"so that ~(目的)","level":2,"sentence":"She sat in the very front row so that the teacher would notice she was actually paying attention.","highlight":["so that the teacher would notice"],"segments":[["She sat in the very front row","主句"],["so that the teacher would notice","so that + 子句:目的"],["she was actually paying attention","notice 的受詞子句"]],"zh":"她坐在最前排,好讓老師注意到她真的有在專心。","tip":"so that + 子句(常含 can/would)表目的;別和 so ~ that(結果)搞混。"},{"id":"so-that-purpose-v2","pattern_key":"so-that-purpose","category":"副詞子句","pattern":"so that ~(目的)","level":2,"sentence":"We labeled every lunchbox clearly so that nobody would grab the wrong one during the short break.","highlight":["so that nobody would grab the wrong one"],"segments":[["We labeled every lunchbox clearly","主句"],["so that nobody would grab the wrong one","so that + 子句:目的"],["during the short break","時間片語"]],"zh":"我們把每個便當盒都清楚標記,好讓下課短短時間沒人拿錯。","tip":"so that 引導目的,子句主詞可以和主句不同。"},{"id":"no-matter-v1","pattern_key":"no-matter","category":"副詞子句","pattern":"No matter how ~, S + V","level":2,"sentence":"No matter how early I set my alarm, I still end up sprinting to catch the last school bus.","highlight":["No matter how early I set my alarm"],"segments":[["No matter how early I set my alarm","No matter how + 子句:讓步"],["I still end up sprinting to catch the last school bus","主句"]],"zh":"不管我把鬧鐘設得多早,最後還是得用衝的去趕最後一班校車。","tip":"No matter how/what/when + 子句 = 無論…,整組當副詞子句。"},{"id":"no-matter-v2","pattern_key":"no-matter","category":"副詞子句","pattern":"No matter what ~, S + V","level":2,"sentence":"No matter what excuse he invented, the teacher had already heard a better version last year.","highlight":["No matter what excuse he invented"],"segments":[["No matter what excuse he invented","No matter what + 子句:讓步"],["the teacher had already heard a better version last year","主句:過去完成式"]],"zh":"不管他編出什麼藉口,老師去年早就聽過更厲害的版本了。","tip":"No matter what + 名詞 + 主詞 + 動詞,語序照直述句,不倒裝。"},{"id":"once-conj-v1","pattern_key":"once-conj","category":"副詞子句","pattern":"Once ~, S + V","level":1,"sentence":"Once the final results were posted online, the entire hallway turned strangely quiet within seconds.","highlight":["Once the final results were posted"],"segments":[["Once the final results were posted online","Once + 子句:一旦"],["the entire hallway turned strangely quiet within seconds","主句"]],"zh":"成績一公布上網,整條走廊在幾秒內變得異常安靜。","tip":"Once = 一旦…就…,引導時間或條件子句。"},{"id":"once-conj-v2","pattern_key":"once-conj","category":"副詞子句","pattern":"Once ~, S + V","level":1,"sentence":"Once you understand the pattern behind the formula, the rest of the chapter suddenly feels easy.","highlight":["Once you understand the pattern"],"segments":[["Once you understand the pattern behind the formula","Once + 子句:一旦你理解"],["the rest of the chapter suddenly feels easy","主句"]],"zh":"一旦你理解公式背後的規律,這一章剩下的部分突然就變簡單了。","tip":"Once 子句用現在式代替未來式,強調「一…就…」。"},{"id":"pp-open-v1","pattern_key":"pp-open","category":"分詞構句","pattern":"p.p. 開頭(被動分詞構句)","level":3,"sentence":"Exhausted from three separate tests in one day, the whole class fell asleep on the bus home.","highlight":["Exhausted from three separate tests in one day"],"segments":[["Exhausted from three separate tests in one day","過去分詞開頭:被動分詞構句"],["the whole class fell asleep on the bus home","主句"]],"zh":"被一天三場考試累垮,全班在回家的公車上睡成一片。","tip":"分詞構句主詞若是被…的一方,用過去分詞(p.p.)開頭。"},{"id":"pp-open-v2","pattern_key":"pp-open","category":"分詞構句","pattern":"p.p. 開頭(被動分詞構句)","level":3,"sentence":"Left alone in the science lab, the two of us finally figured out how the microscope worked.","highlight":["Left alone in the science lab"],"segments":[["Left alone in the science lab","過去分詞開頭:被留下"],["the two of us finally figured out how the microscope worked","主句 + 間接問句"]],"zh":"被單獨留在自然實驗室,我們兩個總算搞懂了顯微鏡怎麼用。","tip":"p.p. 開頭是 Being + p.p. 的省略,Being 通常直接拿掉。"},{"id":"with-oc-v1","pattern_key":"with-oc","category":"分詞構句","pattern":"with + 受詞 + 分詞/形容詞","level":2,"sentence":"She walked into the speech contest with her hands shaking, yet she finished every line on time.","highlight":["with her hands shaking"],"segments":[["She walked into the speech contest","主句"],["with her hands shaking","with + 受詞 + 現在分詞:附帶狀況"],["yet she finished every line on time","轉折子句"]],"zh":"她雙手發抖地走進演講比賽,卻還是準時講完了每一句。","tip":"with + 名詞 + 分詞,描述主句同時發生的附帶狀況。"},{"id":"with-oc-v2","pattern_key":"with-oc","category":"分詞構句","pattern":"with + 受詞 + 分詞/形容詞","level":2,"sentence":"He answered the surprise question with his eyes fixed firmly on the floor the entire time.","highlight":["with his eyes fixed firmly on the floor"],"segments":[["He answered the surprise question","主句"],["with his eyes fixed firmly on the floor","with + 受詞 + 過去分詞:附帶狀況"],["the entire time","時間片語"]],"zh":"他回答那個突襲問題時,整段時間眼睛都死盯著地板。","tip":"with 後面接 p.p. 表被動的附帶狀況(eyes fixed = 眼睛被固定)。"},{"id":"hardly-when-v1","pattern_key":"hardly-when","category":"倒裝","pattern":"Hardly had ~ when ~","level":3,"sentence":"Hardly had we sat down for lunch when the fire drill alarm sent everyone running back outside.","highlight":["Hardly had we sat down","when the fire drill alarm"],"segments":[["Hardly had we sat down for lunch","Hardly + 過去完成式倒裝"],["when the fire drill alarm sent everyone running back outside","when 接著發生的事"]],"zh":"我們才剛坐下吃午餐,消防演習的警報就把所有人趕回了外面。","tip":"Hardly had + S + p.p. + when + 過去簡單式,和 No sooner...than 同義。"},{"id":"hardly-when-v2","pattern_key":"hardly-when","category":"倒裝","pattern":"Hardly had ~ when ~","level":3,"sentence":"Hardly had the teacher finished the instructions when half the class had already lost the handout.","highlight":["Hardly had the teacher finished","when half the class"],"segments":[["Hardly had the teacher finished the instructions","Hardly + 過去完成式倒裝"],["when half the class had already lost the handout","when 子句:緊接著的狀況"]],"zh":"老師才剛講完說明,班上就有一半的人已經把講義弄丟了。","tip":"Hardly 放句首,助動詞 had 要提到主詞前面。"},{"id":"little-did-v1","pattern_key":"little-did","category":"倒裝","pattern":"Little did ~","level":3,"sentence":"Little did I know that the boring documentary would become half of the midterm exam questions.","highlight":["Little did I know"],"segments":[["Little did I know","Little + 否定副詞開頭,主句倒裝"],["that the boring documentary would become half of the midterm exam questions","know 的受詞子句"]],"zh":"我當時完全不知道,那部無聊的紀錄片會變成期中考一半的題目。","tip":"Little/Never/Seldom 等否定副詞放句首,主句要倒裝。"},{"id":"little-did-v2","pattern_key":"little-did","category":"倒裝","pattern":"Little did ~","level":3,"sentence":"Little did the new teacher realize that the back row had been asleep for twenty full minutes.","highlight":["Little did the new teacher realize"],"segments":[["Little did the new teacher realize","Little 開頭,主句倒裝"],["that the back row had been asleep for twenty full minutes","realize 的受詞子句"]],"zh":"新來的老師完全沒發現,最後一排已經整整睡了二十分鐘。","tip":"否定副詞倒裝公式:否定詞 + 助動詞 + 主詞 + 原形動詞。"},{"id":"as-as-v1","pattern_key":"as-as","category":"比較與程度","pattern":"as ~ as ~","level":1,"sentence":"The homework packet took as long to finish as the movie we were supposed to review.","highlight":["as long to finish as"],"segments":[["The homework packet took as long to finish","as + 形容詞/副詞 + as:同等比較"],["as the movie we were supposed to review","as 後面接比較對象 + 關係子句"]],"zh":"那份作業做起來,跟我們本來要看的那部電影一樣久。","tip":"as ~ as 表「和…一樣」,中間放形容詞或副詞的原級。"},{"id":"as-as-v2","pattern_key":"as-as","category":"比較與程度","pattern":"as ~ as ~","level":1,"sentence":"By exam week, the coffee machine had become as important to us as the library itself.","highlight":["as important to us as"],"segments":[["By exam week, the coffee machine had become as important to us","as + 形容詞 + as:同等比較"],["as the library itself","as 後接比較對象"]],"zh":"到了考試週,那台咖啡機對我們來說變得跟圖書館本身一樣重要。","tip":"not as ~ as 則表「不如…」,是這個句型的否定版。"},{"id":"would-rather-v1","pattern_key":"would-rather","category":"比較與程度","pattern":"would rather ~ than ~","level":2,"sentence":"I would rather explain my own mistake to the teacher than let my whole group lose points.","highlight":["would rather explain","than let my whole group"],"segments":[["I would rather explain my own mistake to the teacher","would rather + 原形動詞:寧願"],["than let my whole group lose points","than + 原形動詞:也不願"]],"zh":"我寧願自己向老師解釋錯誤,也不願害整組被扣分。","tip":"would rather A than B,A 和 B 都用原形動詞。"},{"id":"would-rather-v2","pattern_key":"would-rather","category":"比較與程度","pattern":"would rather ~ than ~","level":2,"sentence":"Most of us would rather redo the whole experiment than admit we forgot to record the data.","highlight":["would rather redo","than admit"],"segments":[["Most of us would rather redo the whole experiment","would rather + 原形:寧願重做"],["than admit we forgot to record the data","than + 原形 + 受詞子句"]],"zh":"我們多數人寧願把整個實驗重做一遍,也不願承認忘了記錄數據。","tip":"than 後面接的動詞也要原形,別加 to。"},{"id":"were-not-for-v1","pattern_key":"were-not-for","category":"假設語氣","pattern":"If it were not for ~","level":3,"sentence":"If it were not for the classmate who lent me a pen, I would have failed the essay section.","highlight":["If it were not for","I would have failed"],"segments":[["If it were not for the classmate who lent me a pen","If it were not for + 名詞:要不是有"],["I would have failed the essay section","主句:would have + p.p."]],"zh":"要不是那個借我筆的同學,我作文那部分就當掉了。","tip":"If it were not for = 要不是有…,等於 Without。"},{"id":"were-not-for-v2","pattern_key":"were-not-for","category":"假設語氣","pattern":"If it were not for ~","level":3,"sentence":"If it were not for the school Wi-Fi, half our reports would never be finished on time.","highlight":["If it were not for the school Wi-Fi"],"segments":[["If it were not for the school Wi-Fi","If it were not for + 名詞:要不是"],["half our reports would never be finished on time","主句:與現在事實相反"]],"zh":"要不是有學校的 Wi-Fi,我們一半的報告永遠交不出來。","tip":"與現在相反用 would + 原形;與過去相反用 would have + p.p.。"},{"id":"wish-past-v1","pattern_key":"wish-past","category":"假設語氣","pattern":"wish + 過去式","level":2,"sentence":"I always wish I understood math the way my deskmate does, but the formulas keep slipping away.","highlight":["wish I understood math"],"segments":[["I always wish","主句"],["I understood math the way my deskmate does","wish + 過去式:與現在相反的願望"],["but the formulas keep slipping away","轉折子句"]],"zh":"我總希望自己能像同桌那樣理解數學,但那些公式一直從腦袋溜走。","tip":"wish 後面接過去式,表達與現在事實相反的願望。"},{"id":"wish-past-v2","pattern_key":"wish-past","category":"假設語氣","pattern":"wish + 過去完成式","level":2,"sentence":"She wishes she had signed up for the trip earlier, since all the good seats are taken now.","highlight":["wishes she had signed up"],"segments":[["She wishes","主句"],["she had signed up for the trip earlier","wish + 過去完成式:與過去相反"],["since all the good seats are taken now","原因子句"]],"zh":"她真希望自己當初早點報名旅行,因為現在好位子都被搶光了。","tip":"wish + 過去完成式(had p.p.)表達後悔過去沒做。"},{"id":"no-point-v1","pattern_key":"no-point","category":"動狀詞團塊","pattern":"There is no point in V-ing","level":2,"sentence":"There is no point in memorizing the whole textbook if you never learn how to use the words.","highlight":["There is no point in memorizing"],"segments":[["There is no point in memorizing the whole textbook","There is no point in + V-ing:做…沒意義"],["if you never learn how to use the words","if 條件子句 + 間接問句"]],"zh":"如果你從不學怎麼用這些字,把整本課本背下來也沒有意義。","tip":"There is no point in + V-ing = 做某事沒意義,in 後面接動名詞。"},{"id":"no-point-v2","pattern_key":"no-point","category":"動狀詞團塊","pattern":"There is no point in V-ing","level":2,"sentence":"My brother says there is no point in arguing with an alarm clock that has already won.","highlight":["no point in arguing"],"segments":[["My brother says","主句"],["there is no point in arguing with an alarm clock","There is no point in + V-ing:當受詞子句"],["that has already won","關係子句修飾 clock"]],"zh":"我哥說,跟一個已經贏了的鬧鐘爭論是沒有意義的。","tip":"整組 there is no point in V-ing 可以當受詞放在 say/think 後面。"},{"id":"used-to-ving-v1","pattern_key":"used-to-ving","category":"動狀詞團塊","pattern":"be used to V-ing","level":2,"sentence":"After three years of night classes, she is completely used to studying while the whole city sleeps.","highlight":["used to studying"],"segments":[["After three years of night classes","時間片語"],["she is completely used to studying","be used to + V-ing:習慣於"],["while the whole city sleeps","對比時間子句"]],"zh":"上了三年夜間部,她已經完全習慣在整座城市入睡時讀書。","tip":"be used to + V-ing = 習慣於;和 used to + 原形(過去常做)完全不同。"},{"id":"used-to-ving-v2","pattern_key":"used-to-ving","category":"動狀詞團塊","pattern":"be used to V-ing","level":2,"sentence":"New students are rarely used to standing up and greeting the teacher before every single class.","highlight":["used to standing up"],"segments":[["New students are rarely used to standing up","be used to + V-ing:習慣於(否定 rarely)"],["and greeting the teacher before every single class","對等的動名詞片語"]],"zh":"新生通常還不太習慣每一堂課前都要起立跟老師問好。","tip":"to 後面接動名詞是重點;把 to 想成介系詞,不是不定詞。"},{"id":"look-forward-v1","pattern_key":"look-forward","category":"動狀詞團塊","pattern":"look forward to V-ing","level":1,"sentence":"The whole class was looking forward to leaving early until they saw the twenty-page worksheet.","highlight":["looking forward to leaving"],"segments":[["The whole class was looking forward to leaving early","look forward to + V-ing:期待"],["until they saw the twenty-page worksheet","until 時間子句:期待破滅"]],"zh":"全班本來很期待可以早點走,直到他們看見那份二十頁的學習單。","tip":"look forward to 的 to 是介系詞,後面接動名詞(V-ing),不是原形。"},{"id":"look-forward-v2","pattern_key":"look-forward","category":"動狀詞團塊","pattern":"look forward to V-ing","level":1,"sentence":"I look forward to sleeping until noon far more than I look forward to opening my results.","highlight":["look forward to sleeping"],"segments":[["I look forward to sleeping until noon","look forward to + V-ing:期待睡到中午"],["far more than I look forward to opening my results","比較:比起…更期待"]],"zh":"比起打開我的成績,我更期待睡到中午。","tip":"同一句可用兩次 look forward to + V-ing 做比較。"}];
+
+const THEME = "swiss";
+
+// 贊助卡機制:上線接廣告時把 ADS_ENABLED 改成 true
+const ADS_ENABLED = false;
+const AD_EVERY = 15;
+const ADS = [
+  { id:"ad-placeholder", brand:"贊助版位", title:"這裡之後會是一則贊助內容",
+    desc:"往左或往右滑都可以略過,不影響學習進度。", cta:"了解更多" }
+];
+
+const KNOWN_KEY = "jk-known-v1";   // 已內化的句型
+const SEEN_KEY = "jk-seen-v1";     // 每張卡被看過幾次
+const INTRO_KEY = "jk-intro-v1";
+
+let known = new Set(JSON.parse(localStorage.getItem(KNOWN_KEY) || "[]"));
+let seen = JSON.parse(localStorage.getItem(SEEN_KEY) || "{}");
+let queue = [];
+let sessionGot = 0;
+let total = 0;
+
+const byPattern = {};
+for (const c of CARDS) (byPattern[c.pattern_key] = byPattern[c.pattern_key] || []).push(c);
+const PATTERNS = Object.keys(byPattern);
+
+const deck = document.getElementById("deck");
+const summary = document.getElementById("summary");
+const actions = document.getElementById("actions");
+const intro = document.getElementById("intro");
+
+function save() {
+  localStorage.setItem(KNOWN_KEY, JSON.stringify([...known]));
+  localStorage.setItem(SEEN_KEY, JSON.stringify(seen));
+}
+
+function shuffle(a) {
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+// 卡池:同句型挑「被看過最少次」的變化句
+function pickVariant(pk, excludeId) {
+  const pool = byPattern[pk].filter(c => c.id !== excludeId);
+  const candidates = pool.length ? pool : byPattern[pk];
+  let best = candidates[0];
+  for (const c of candidates) {
+    if ((seen[c.id] || 0) < (seen[best.id] || 0)) best = c;
+  }
+  return best;
+}
+
+function buildQueue() {
+  queue = [];
+  for (const pk of shuffle(PATTERNS.slice())) {
+    if (known.has(pk)) continue;
+    queue.push(pickVariant(pk, null));
+  }
+  total = queue.length;
+  sessionGot = 0;
+  if (ADS_ENABLED) {
+    let adIdx = 0;
+    for (let pos = AD_EVERY; pos < queue.length; pos += AD_EVERY + 1) {
+      const ad = ADS[adIdx % ADS.length];
+      queue.splice(pos, 0, { ...ad, id: `${ad.id}-${adIdx}`, isAd: true });
+      adIdx++;
+    }
+  }
+}
+
+function learningLeft() {
+  return queue.filter(c => !c.isAd).length;
+}
+
+function esc(s) {
+  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+function markup(sentence, highlights) {
+  let html = esc(sentence);
+  for (const h of highlights) {
+    const eh = esc(h);
+    const i = html.indexOf(eh);
+    if (i >= 0) html = html.slice(0, i) + "<mark>" + eh + "</mark>" + html.slice(i + eh.length);
+  }
+  return html;
+}
+
+function cardEl(chunk, pos) {
+  const el = document.createElement("div");
+  el.className = `card t-${THEME} ${pos}`;
+  if (chunk.isAd) {
+    el.classList.add("is-ad");
+    el.innerHTML = `
+    <div class="flip">
+      <div class="face front">
+        <div class="cardtop">
+          <span class="chip">贊助</span>
+          <span class="lv">廣告</span>
+        </div>
+        <div class="ad-body">
+          <div class="ad-brand">${esc(chunk.brand)}</div>
+          <div class="ad-title">${esc(chunk.title)}</div>
+          <div class="ad-desc">${esc(chunk.desc)}</div>
+          <div class="ad-cta">${esc(chunk.cta)}</div>
+        </div>
+        <div class="hint">往左或往右滑都可以略過</div>
+      </div>
+    </div>`;
+    return el;
+  }
+  el.innerHTML = `
+    <div class="flip">
+      <div class="face front">
+        <div class="cardtop">
+          <span class="chip">${esc(chunk.category)}</span>
+          <span class="lv">${"●".repeat(chunk.level)}${"○".repeat(3 - chunk.level)}</span>
+        </div>
+        <div class="pattern">${esc(chunk.pattern)}</div>
+        <div class="sentence">${markup(chunk.sentence, chunk.highlight)}</div>
+        <div class="hint">點一下看拆解.左滑再練.右滑內化</div>
+      </div>
+      <div class="face back">
+        <div class="cardtop">
+          <span class="chip">${esc(chunk.category)}</span>
+          <span class="lv">拆解</span>
+        </div>
+        <div class="pattern">${esc(chunk.pattern)}</div>
+        <div class="backscroll">
+          ${chunk.segments.map(([t, r]) => `<div class="seg"><b>${esc(t)}</b><span>${esc(r)}</span></div>`).join("")}
+          <div class="zh">${esc(chunk.zh)}</div>
+          <div class="tipbox"><em>用法</em>${esc(chunk.tip)}</div>
+        </div>
+      </div>
+    </div>`;
+  return el;
+}
+
+function render() {
+  deck.innerHTML = "";
+  if (queue.length === 0) { showSummary(); return; }
+  summary.style.display = "none";
+  deck.style.display = "";
+  actions.style.display = "";
+
+  const positions = ["top", "under1", "under2"];
+  for (let i = Math.min(2, queue.length - 1); i >= 0; i--) {
+    deck.appendChild(cardEl(queue[i], positions[i]));
+  }
+  attachGestures(deck.querySelector(".card.top"));
+
+  document.getElementById("left-count").textContent = `牌堆剩 ${learningLeft()} 張`;
+  document.getElementById("known-count").textContent = `已內化 ${known.size} / ${PATTERNS.length}`;
+  document.getElementById("bar").style.width = `${((total - learningLeft()) / Math.max(total, 1)) * 100}%`;
+}
+
+function showSummary() {
+  deck.style.display = "none";
+  actions.style.display = "none";
+  summary.style.display = "flex";
+  document.getElementById("sum-num").textContent = sessionGot;
+  const rest = PATTERNS.length - known.size;
+  document.getElementById("sum-text").textContent = rest === 0
+    ? "這輪的句型全部內化了。寫作文的時候,把它們當模板直接搬。"
+    : `這一輪內化了 ${sessionGot} 個句型,還有 ${rest} 個在排隊。`;
+  document.getElementById("sum-rest").style.display = rest > 0 ? "" : "none";
+}
+
+function swipeResult(dir) {
+  const chunk = queue.shift();
+  if (chunk.isAd) { render(); return; }
+  seen[chunk.id] = (seen[chunk.id] || 0) + 1;
+  if (dir === "right") {
+    known.add(chunk.pattern_key);
+    sessionGot++;
+  } else {
+    // 再練:換同句型的另一句,幾張之後重新出現
+    const next = pickVariant(chunk.pattern_key, chunk.id);
+    queue.splice(Math.min(4, queue.length), 0, next);
+  }
+  save();
+  render();
+}
+
+function flyOut(el, dir) {
+  el.classList.remove("dragging");
+  el.style.transform = "";
+  el.classList.add(dir === "right" ? "fly-right" : "fly-left");
+  setTimeout(() => swipeResult(dir), 230);
+}
+
+function attachGestures(el) {
+  if (!el) return;
+  let startX = 0, startY = 0, dx = 0, dy = 0, dragging = false, startT = 0;
+
+  el.addEventListener("pointerdown", e => {
+    dragging = true; startX = e.clientX; startY = e.clientY; dx = 0; dy = 0; startT = Date.now();
+    el.setPointerCapture(e.pointerId);
+    el.classList.add("dragging");
+  });
+  el.addEventListener("pointermove", e => {
+    if (!dragging) return;
+    dx = e.clientX - startX; dy = e.clientY - startY;
+    el.style.transform = `translate(${dx}px, ${dy * 0.3}px) rotate(${dx * 0.06}deg)`;
+  });
+  el.addEventListener("pointerup", e => {
+    if (!dragging) return;
+    dragging = false;
+    const dt = Date.now() - startT;
+    const dist = Math.hypot(dx, dy);
+    el.classList.remove("dragging");
+    if (dist < 10 && dt < 500) {
+      el.style.transform = "";
+      if (!el.classList.contains("is-ad")) el.classList.toggle("flipped");
+      return;
+    }
+    const fast = dt < 250 && Math.abs(dx) > 45;
+    if (dx > 90 || (fast && dx > 0)) { flyOut(el, "right"); }
+    else if (dx < -90 || (fast && dx < 0)) { flyOut(el, "left"); }
+    else { el.style.transform = ""; }
+  });
+  el.addEventListener("pointercancel", () => { dragging = false; el.classList.remove("dragging"); el.style.transform = ""; });
+}
+
+document.getElementById("btn-got").addEventListener("click", () => {
+  const el = deck.querySelector(".card.top");
+  if (el) flyOut(el, "right");
+});
+document.getElementById("btn-again").addEventListener("click", () => {
+  const el = deck.querySelector(".card.top");
+  if (el) flyOut(el, "left");
+});
+document.getElementById("sum-rest").addEventListener("click", () => { buildQueue(); render(); });
+document.getElementById("sum-reset").addEventListener("click", () => {
+  known.clear();
+  seen = {};
+  save();
+  buildQueue();
+  render();
+});
+
+document.addEventListener("keydown", e => {
+  const el = deck.querySelector(".card.top");
+  if (!el) return;
+  if (e.key === "ArrowRight") flyOut(el, "right");
+  else if (e.key === "ArrowLeft") flyOut(el, "left");
+  else if (e.key === " " || e.key === "Enter") { e.preventDefault(); el.classList.toggle("flipped"); }
+});
+
+function start() {
+  intro.style.display = "none";
+  buildQueue();
+  render();
+}
+
+if (localStorage.getItem(INTRO_KEY)) {
+  start();
+} else {
+  deck.style.display = "none";
+  actions.style.display = "none";
+  intro.style.display = "flex";
+  document.getElementById("intro-start").addEventListener("click", () => {
+    localStorage.setItem(INTRO_KEY, "1");
+    start();
+  });
+}
+</script>
+</body>
+</html>
