@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#000000">
+<title>巫師單字對戰 — 原型</title>
+<style>
+  /* ── 視覺先全部黑白，明天再決定風格 ── */
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { height:100%; }
+  body {
+    font-family: -apple-system, "Helvetica Neue", Arial, "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+    background:#fff; color:#000; overflow-x:hidden;
+    line-height:1.5; -webkit-text-size-adjust:100%;
+  }
+  .wrap { max-width:520px; margin:0 auto; min-height:100%; padding:16px; }
+  h1 { font-size:20px; letter-spacing:1px; }
+  .sub { font-size:12px; color:#666; margin-top:2px; }
+  .screen { display:none; }
+  .screen.on { display:block; }
+
+  button {
+    font-family:inherit; font-size:16px; border:1.5px solid #000; background:#fff; color:#000;
+    padding:12px 16px; border-radius:10px; cursor:pointer; width:100%; margin-top:10px;
+  }
+  button:active { background:#000; color:#fff; }
+  button.ghost { border-color:#bbb; color:#333; }
+  button.sm { width:auto; padding:8px 14px; font-size:14px; margin-top:0; }
+  .row { display:flex; gap:8px; }
+  .row > * { flex:1; }
+
+  input[type=text] {
+    font-family:inherit; font-size:20px; width:100%; padding:12px; border:1.5px solid #000;
+    border-radius:10px; text-align:center; letter-spacing:1px; background:#fff; color:#000;
+  }
+
+  .menu-btn { text-align:left; }
+  .menu-btn b { font-size:17px; }
+  .menu-btn small { display:block; color:#666; font-size:12px; margin-top:2px; }
+
+  .prompt-box { border:1.5px solid #000; border-radius:12px; padding:20px 16px; text-align:center; margin:18px 0; }
+  .prompt-zh { font-size:26px; font-weight:700; }
+  .prompt-meta { font-size:12px; color:#666; margin-top:6px; }
+  .hint { font-size:13px; color:#444; min-height:20px; margin-top:10px; text-align:center; }
+  .ok { color:#000; font-weight:700; }
+  .bad { color:#000; text-decoration:underline; }
+
+  /* 卡片（黑白骨架，明天換風格；保留可傾斜互動） */
+  .card-stage { perspective:900px; display:flex; justify-content:center; margin:20px 0; min-height:280px; align-items:center; }
+  .card {
+    width:200px; height:280px; border:2px solid #000; border-radius:16px; background:#fff;
+    display:flex; flex-direction:column; padding:14px; transform-style:preserve-3d;
+    transition:transform .1s ease-out; will-change:transform; position:relative;
+  }
+  .card .rar { font-size:11px; letter-spacing:2px; text-transform:uppercase; color:#666; }
+  .card .en { font-size:26px; font-weight:800; margin-top:auto; word-break:break-word; }
+  .card .zh { font-size:14px; color:#333; margin-top:4px; }
+  .card .atk { font-size:13px; margin-top:12px; border-top:1px solid #000; padding-top:8px; }
+  /* 稀有度先只用邊框粗細 / 虛實區分，不用顏色 */
+  .card[data-rar="普卡"]   { border-style:solid;  border-width:1px; }
+  .card[data-rar="銀卡"]   { border-style:solid;  border-width:2px; }
+  .card[data-rar="金卡"]   { border-style:double; border-width:4px; }
+  .card[data-rar="彩卡"]   { border-style:double; border-width:6px; box-shadow:0 0 0 2px #000 inset; }
+
+  /* 收藏冊 */
+  .grid { display:grid; grid-template-columns:repeat(2,1fr); gap:10px; margin-top:12px; }
+  .mini { border:1.5px solid #000; border-radius:10px; padding:10px; }
+  .mini .en { font-size:16px; font-weight:700; word-break:break-word; }
+  .mini .zh { font-size:12px; color:#555; }
+  .mini .m { font-size:11px; color:#666; margin-top:6px; display:flex; justify-content:space-between; }
+
+  /* 對戰 */
+  .hpwrap { margin:8px 0; }
+  .hpwrap .lab { font-size:12px; display:flex; justify-content:space-between; }
+  .bar { height:14px; border:1.5px solid #000; border-radius:8px; overflow:hidden; margin-top:2px; }
+  .bar > i { display:block; height:100%; background:#000; transition:width .3s ease; }
+  .arena { border:1.5px solid #000; border-radius:12px; padding:12px; margin:12px 0; min-height:120px; }
+  .arena .side { font-size:13px; }
+  .arena .played { font-size:22px; font-weight:800; }
+  .vs { text-align:center; font-size:12px; color:#666; margin:6px 0; }
+  .log { font-size:12px; color:#333; margin-top:10px; max-height:120px; overflow-y:auto; white-space:pre-wrap; }
+  .banner { text-align:center; font-size:24px; font-weight:800; margin:16px 0; }
+  .lock-note { font-size:12px; color:#666; text-align:center; margin-top:8px; }
+  .topbar { display:flex; justify-content:space-between; align-items:center; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- HOME -->
+  <div id="home" class="screen on">
+    <div class="topbar">
+      <div>
+        <h1>巫師單字對戰</h1>
+        <div class="sub">原型 · 黑白骨架版 · 可離線單人遊玩</div>
+      </div>
+    </div>
+
+    <button class="menu-btn" onclick="go('draw')">
+      <b>📖 背單字 → 抽卡</b>
+      <small>把咒語（英文單字）打對，就抽到那張卡。愈罕見的單字愈稀有。</small>
+    </button>
+    <button class="menu-btn" onclick="go('coll')">
+      <b>🗂 卡冊（賽前記牌）</b>
+      <small>只有這裡能看牌。進對戰後就看不到自己的牌組，要背起來。</small>
+    </button>
+    <button class="menu-btn" onclick="startBattle()">
+      <b>⚔️ 對戰（單人 vs AI）</b>
+      <small>在對話框打出單字來攻擊。傷害 = 雙方攻擊力差額。</small>
+    </button>
+
+    <div class="hint" id="homeStat"></div>
+  </div>
+
+  <!-- DRAW -->
+  <div id="draw" class="screen">
+    <div class="topbar"><h1>背單字 · 抽卡</h1><button class="sm ghost" onclick="go('home')">← 返回</button></div>
+    <div class="prompt-box">
+      <div class="prompt-zh" id="drawZh">—</div>
+      <div class="prompt-meta" id="drawMeta"></div>
+    </div>
+    <input id="drawInput" type="text" autocomplete="off" autocapitalize="off" autocorrect="off"
+           spellcheck="false" placeholder="打出這個單字…" oninput="onDrawInput()"
+           onkeydown="if(event.key==='Enter')submitDraw()">
+    <div class="hint" id="drawHint"></div>
+    <div class="card-stage" id="drawStage"></div>
+    <div class="row" id="drawActions" style="display:none">
+      <button class="sm ghost" onclick="nextDraw()">下一題 →</button>
+    </div>
+    <div class="row">
+      <button class="ghost" onclick="revealAnswer()">看答案（放棄這題）</button>
+    </div>
+  </div>
+
+  <!-- COLLECTION -->
+  <div id="coll" class="screen">
+    <div class="topbar"><h1>卡冊</h1><button class="sm ghost" onclick="go('home')">← 返回</button></div>
+    <div class="sub" id="collStat"></div>
+    <div class="grid" id="collGrid"></div>
+    <button class="ghost" onclick="if(confirm('清空所有卡片？')){resetCollection()}">清空卡冊</button>
+  </div>
+
+  <!-- BATTLE -->
+  <div id="battle" class="screen">
+    <div class="topbar"><h1>對戰</h1><button class="sm ghost" onclick="if(confirm('離開對戰？')){go('home')}">← 離開</button></div>
+
+    <div class="hpwrap">
+      <div class="lab"><span>你 YOU</span><span id="pHpTxt">100</span></div>
+      <div class="bar"><i id="pHpBar" style="width:100%"></i></div>
+    </div>
+    <div class="hpwrap">
+      <div class="lab"><span>對手 AI</span><span id="eHpTxt">100</span></div>
+      <div class="bar"><i id="eHpBar" style="width:100%"></i></div>
+    </div>
+
+    <div class="arena">
+      <div class="side">對手出招：<span class="played" id="evPlay">？</span></div>
+      <div class="vs">— VS —</div>
+      <div class="side">你出招：<span class="played" id="pvPlay">—</span></div>
+    </div>
+
+    <input id="spellInput" type="text" autocomplete="off" autocapitalize="off" autocorrect="off"
+           spellcheck="false" placeholder="打出你記得的單字來攻擊…" onkeydown="if(event.key==='Enter')castSpell()">
+    <button onclick="castSpell()">施法攻擊 ⚡</button>
+    <div class="lock-note">🔒 對戰中無法查看牌組。只有背起來的單字才打得出來。</div>
+    <div class="log" id="battleLog"></div>
+
+    <div id="battleEnd" style="display:none">
+      <div class="banner" id="battleBanner"></div>
+      <button onclick="startBattle()">再來一場</button>
+      <button class="ghost" onclick="go('home')">回主選單</button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+/* ==========================================================================
+   資料：英文單字 + 中文 + CEFR 等級（劍橋出現頻率）
+   稀有度由 CEFR 決定：A1/A2=普卡, B1=銀卡, B2=金卡, C1/C2=彩卡
+   ========================================================================== */
+const WORDS = [
+  // A1 / A2  → 普卡
+  ["cat","貓","A1"],["dog","狗","A1"],["run","跑","A1"],["eat","吃","A1"],
+  ["book","書","A1"],["water","水","A1"],["happy","快樂的","A1"],["house","房子","A1"],
+  ["friend","朋友","A1"],["school","學校","A1"],["apple","蘋果","A1"],["good","好的","A1"],
+  ["travel","旅行","A2"],["weather","天氣","A2"],["market","市場","A2"],["quiet","安靜的","A2"],
+  ["brave","勇敢的","A2"],["hobby","嗜好","A2"],["future","未來","A2"],["danger","危險","A2"],
+  // B1 → 銀卡
+  ["achieve","達成","B1"],["benefit","益處","B1"],["decision","決定","B1"],["ancient","古老的","B1"],
+  ["courage","勇氣","B1"],["journey","旅程","B1"],["opinion","意見","B1"],["improve","改善","B1"],
+  ["generation","世代","B1"],["environment","環境","B1"],["confident","有自信的","B1"],["mystery","謎團","B1"],
+  // B2 → 金卡
+  ["abandon","拋棄","B2"],["accurate","精確的","B2"],["ambition","野心","B2"],["essential","必要的","B2"],
+  ["fascinate","使著迷","B2"],["genuine","真誠的","B2"],["inevitable","不可避免的","B2"],["magnificent","壯麗的","B2"],
+  ["conscience","良知","B2"],["deliberate","刻意的","B2"],["reluctant","不情願的","B2"],["profound","深刻的","B2"],
+  // C1 → 彩卡
+  ["ambiguous","模稜兩可的","C1"],["aesthetic","美學的","C1"],["coherent","連貫的","C1"],["empirical","經驗的","C1"],
+  ["meticulous","一絲不苟的","C1"],["resilient","有韌性的","C1"],["ubiquitous","無所不在的","C1"],["eloquent","雄辯的","C1"],
+  ["paradox","悖論","C1"],["nuance","細微差別","C1"],
+  // C2 → 彩卡（最高階，短而致命）
+  ["ephemeral","短暫的","C2"],["esoteric","深奧難懂的","C2"],["serendipity","意外的幸運","C2"],["obfuscate","使模糊","C2"],
+  ["perfunctory","敷衍的","C2"],["magnanimous","寬宏大量的","C2"],["recalcitrant","頑抗的","C2"],["quixotic","不切實際的","C2"],
+  ["sagacious","睿智的","C2"],["laconic","簡潔的","C2"]
+];
+
+/* CEFR → 稀有度 */
+function rarityOf(cefr){
+  if(cefr==="A1"||cefr==="A2") return "普卡";
+  if(cefr==="B1") return "銀卡";
+  if(cefr==="B2") return "金卡";
+  return "彩卡"; // C1 / C2
+}
+/* 稀有度基礎攻擊力（差距夠大，保證罕見短字 > 長普卡） */
+const RAR_BASE = { "普卡":10, "銀卡":28, "金卡":50, "彩卡":78 };
+/* 長度加權：+ (字長-3)，上限 12。tier 間差距 18/22/28 > 12，故稀有度永遠壓過長度 */
+function lengthBonus(w){ return Math.max(0, Math.min(12, w.replace(/[^a-z]/gi,"").length - 3)); }
+function attackOf(word){
+  const rar = rarityOf(word.cefr);
+  return RAR_BASE[rar] + lengthBonus(word.en);
+}
+/* 用 en 建索引 */
+const WORDMAP = {};
+WORDS.forEach(([en,zh,cefr])=>{ WORDMAP[en.toLowerCase()] = {en,zh,cefr}; });
+
+/* ==========================================================================
+   儲存：玩家收藏（用 localStorage）
+   ========================================================================== */
+const STORE_KEY = "wizard_cards_v1";
+function loadCollection(){
+  try { return JSON.parse(localStorage.getItem(STORE_KEY)) || {}; }
+  catch(e){ return {}; }
+}
+function saveCollection(c){ localStorage.setItem(STORE_KEY, JSON.stringify(c)); }
+let collection = loadCollection(); // { en: count }
+
+function ownedList(){
+  return Object.keys(collection).filter(en=>collection[en]>0).map(en=>WORDMAP[en]).filter(Boolean);
+}
+
+/* ==========================================================================
+   畫面切換
+   ========================================================================== */
+function go(id){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('on'));
+  document.getElementById(id).classList.add('on');
+  window.scrollTo(0,0);
+  if(id==='home') refreshHome();
+  if(id==='coll') renderCollection();
+}
+function refreshHome(){
+  const n = ownedList().length;
+  const total = Object.values(collection).reduce((a,b)=>a+b,0);
+  document.getElementById('homeStat').textContent =
+    n ? `目前擁有 ${n} 種卡（共 ${total} 張）。先去卡冊記牌，再進對戰。` : `還沒有卡片，先去「背單字 → 抽卡」。`;
+}
+
+/* ==========================================================================
+   抽卡（背單字）
+   ========================================================================== */
+let curDraw = null;
+function pickWord(){
+  return WORDS[Math.floor(Math.random()*WORDS.length)];
+}
+function nextDraw(){
+  const [en,zh,cefr] = pickWord();
+  curDraw = {en,zh,cefr};
+  document.getElementById('drawZh').textContent = zh;
+  document.getElementById('drawMeta').textContent = `${cefr} · ${en.length} 個字母 · ${rarityOf(cefr)}`;
+  document.getElementById('drawInput').value = "";
+  document.getElementById('drawHint').textContent = "";
+  document.getElementById('drawStage').innerHTML = "";
+  document.getElementById('drawActions').style.display = "none";
+  document.getElementById('drawInput').focus();
+}
+function onDrawInput(){
+  document.getElementById('drawHint').textContent = "";
+}
+function submitDraw(){
+  if(!curDraw) return;
+  const val = document.getElementById('drawInput').value.trim().toLowerCase();
+  if(!val) return;
+  if(val === curDraw.en.toLowerCase()){
+    // 抽到卡
+    collection[curDraw.en.toLowerCase()] = (collection[curDraw.en.toLowerCase()]||0)+1;
+    saveCollection(collection);
+    revealCard(curDraw, true);
+    document.getElementById('drawHint').innerHTML = `<span class="ok">✔ 正確！抽到「${curDraw.en}」</span>`;
+    document.getElementById('drawActions').style.display = "flex";
+  } else {
+    document.getElementById('drawHint').innerHTML = `<span class="bad">✘ 再試一次</span>`;
+  }
+}
+function revealAnswer(){
+  if(!curDraw) return;
+  revealCard(curDraw, false);
+  document.getElementById('drawHint').innerHTML = `<span class="bad">答案是：${curDraw.en}</span>（放棄，未抽到卡）`;
+  document.getElementById('drawActions').style.display = "flex";
+}
+function revealCard(word, owned){
+  const rar = rarityOf(word.cefr);
+  const atk = attackOf(word);
+  const stage = document.getElementById('drawStage');
+  stage.innerHTML = `
+    <div class="card" data-rar="${rar}" id="tiltCard">
+      <div class="rar">${rar} · ${word.cefr}</div>
+      <div class="en">${word.en}</div>
+      <div class="zh">${word.zh}</div>
+      <div class="atk">攻擊力 ${atk} ${owned?'':'（未擁有）'}</div>
+    </div>`;
+  enableTilt(document.getElementById('tiltCard'));
+}
+/* 保留「手指擺動卡片會傾斜」的互動；黑白階段先不做反光 */
+function enableTilt(card){
+  if(!card) return;
+  function tilt(x,y){
+    const r = card.getBoundingClientRect();
+    const px = (x - r.left)/r.width - .5;
+    const py = (y - r.top)/r.height - .5;
+    card.style.transform = `rotateY(${px*22}deg) rotateX(${-py*22}deg)`;
+  }
+  function reset(){ card.style.transform = "rotateY(0) rotateX(0)"; }
+  card.addEventListener('pointermove', e=>tilt(e.clientX,e.clientY));
+  card.addEventListener('pointerleave', reset);
+  card.addEventListener('touchmove', e=>{ const t=e.touches[0]; if(t) tilt(t.clientX,t.clientY); }, {passive:true});
+  card.addEventListener('touchend', reset);
+}
+
+/* ==========================================================================
+   卡冊
+   ========================================================================== */
+const RAR_ORDER = { "彩卡":0, "金卡":1, "銀卡":2, "普卡":3 };
+function renderCollection(){
+  const owned = ownedList().sort((a,b)=>{
+    const d = RAR_ORDER[rarityOf(a.cefr)] - RAR_ORDER[rarityOf(b.cefr)];
+    return d!==0 ? d : attackOf(b)-attackOf(a);
+  });
+  document.getElementById('collStat').textContent = `${owned.length} 種卡片 · 這是唯一能看牌的地方，好好記起來`;
+  const grid = document.getElementById('collGrid');
+  if(!owned.length){ grid.innerHTML = `<div class="sub">還沒有卡片。</div>`; return; }
+  grid.innerHTML = owned.map(w=>{
+    const rar = rarityOf(w.cefr);
+    const cnt = collection[w.en.toLowerCase()];
+    return `<div class="mini" data-rar="${rar}">
+      <div class="en">${w.en}${cnt>1?` ×${cnt}`:''}</div>
+      <div class="zh">${w.zh}</div>
+      <div class="m"><span>${rar}·${w.cefr}</span><span>攻 ${attackOf(w)}</span></div>
+    </div>`;
+  }).join('');
+}
+function resetCollection(){ collection = {}; saveCollection(collection); renderCollection(); }
+
+/* ==========================================================================
+   對戰（單人 vs AI）
+   規則：雙方各出一張卡，傷害 = 兩方攻擊力差額，打在攻擊力較低的一方。
+        你看不到自己的牌組，要背起來才能打出。每張卡一場只能用一次。
+   ========================================================================== */
+let bt = null;
+function startBattle(){
+  const owned = ownedList();
+  if(owned.length < 3){
+    alert("卡片太少（至少要 3 種）。先去「背單字 → 抽卡」收集吧。");
+    go('draw'); nextDraw(); return;
+  }
+  // AI 牌組：從全部單字裡挑一副，數量與你相近
+  const aiPool = [...WORDS].sort(()=>Math.random()-0.5).slice(0, Math.max(6, owned.length));
+  bt = {
+    pHp:100, eHp:100,
+    pUsed:new Set(),
+    aiDeck: aiPool.map(([en,zh,cefr])=>({en,zh,cefr})),
+    over:false
+  };
+  document.getElementById('battleEnd').style.display = "none";
+  document.getElementById('spellInput').disabled = false;
+  document.getElementById('spellInput').value = "";
+  document.getElementById('evPlay').textContent = "？";
+  document.getElementById('pvPlay').textContent = "—";
+  document.getElementById('battleLog').textContent = "";
+  updateHp();
+  logLine(`⚔️ 對戰開始！你有 ${owned.length} 種卡（看不到），AI 有 ${bt.aiDeck.length} 張。`);
+  logLine(`打出你記得的單字來攻擊。傷害 = 雙方攻擊力差額。`);
+  go('battle');
+  setTimeout(()=>document.getElementById('spellInput').focus(), 200);
+}
+function updateHp(){
+  const p = Math.max(0,bt.pHp), e = Math.max(0,bt.eHp);
+  document.getElementById('pHpTxt').textContent = p;
+  document.getElementById('eHpTxt').textContent = e;
+  document.getElementById('pHpBar').style.width = p+"%";
+  document.getElementById('eHpBar').style.width = e+"%";
+}
+function logLine(t){
+  const el = document.getElementById('battleLog');
+  el.textContent += (el.textContent?"\n":"") + t;
+  el.scrollTop = el.scrollHeight;
+}
+function aiPickCard(){
+  // AI 從尚未用過的卡中隨機出招
+  const avail = bt.aiDeck.filter(c=>!c._used);
+  if(!avail.length) return null;
+  const c = avail[Math.floor(Math.random()*avail.length)];
+  c._used = true;
+  return c;
+}
+function castSpell(){
+  if(!bt || bt.over) return;
+  const raw = document.getElementById('spellInput').value.trim().toLowerCase();
+  document.getElementById('spellInput').value = "";
+  if(!raw){ return; }
+
+  // 玩家出招：必須是自己擁有、且本場還沒用過的卡
+  let pAtk = 0, pName = raw, valid = false;
+  if(!collection[raw] || collection[raw] <= 0){
+    logLine(`✘「${raw}」不在你的牌組（或拼錯），攻擊落空（攻擊力 0）。`);
+  } else if(bt.pUsed.has(raw)){
+    logLine(`✘「${raw}」這場已經用過了，無法再出，攻擊落空（攻擊力 0）。`);
+  } else {
+    const w = WORDMAP[raw];
+    pAtk = attackOf(w); valid = true; pName = w.en;
+    bt.pUsed.add(raw);
+  }
+
+  // AI 出招
+  const ai = aiPickCard();
+  const eAtk = ai ? attackOf(ai) : 0;
+  const eName = ai ? ai.en : "（無牌可出）";
+
+  document.getElementById('pvPlay').textContent = valid ? `${pName} (${pAtk})` : `落空 (0)`;
+  document.getElementById('evPlay').textContent = ai ? `${eName} (${eAtk})` : "無牌";
+
+  // 結算：差額打在較弱的一方
+  const diff = Math.abs(pAtk - eAtk);
+  if(pAtk > eAtk){
+    bt.eHp -= diff;
+    logLine(`你 ${pName}(${pAtk}) ▶ AI ${eName}(${eAtk})　你勝，AI 受 ${diff} 傷。`);
+  } else if(eAtk > pAtk){
+    bt.pHp -= diff;
+    logLine(`AI ${eName}(${eAtk}) ▶ 你 ${pName}(${pAtk})　你敗，你受 ${diff} 傷。`);
+  } else {
+    logLine(`平手（${pAtk} = ${eAtk}），雙方無傷。`);
+  }
+  updateHp();
+  checkEnd();
+}
+function checkEnd(){
+  if(bt.pHp<=0 || bt.eHp<=0){
+    bt.over = true;
+    document.getElementById('spellInput').disabled = true;
+    const win = bt.eHp<=0 && bt.pHp>0;
+    const draw = bt.pHp<=0 && bt.eHp<=0;
+    document.getElementById('battleBanner').textContent = draw?"雙雙倒下 — 平手":(win?"🏆 你贏了！":"💀 你輸了");
+    document.getElementById('battleEnd').style.display = "block";
+  }
+}
+
+/* ==========================================================================
+   啟動
+   ========================================================================== */
+nextDraw();
+refreshHome();
+
+/* Service Worker：離線可玩（GitHub Pages 上載入一次後即可離線） */
+if('serviceWorker' in navigator){
+  window.addEventListener('load', ()=>{
+    navigator.serviceWorker.register('wizard-sw.js').catch(()=>{});
+  });
+}
+</script>
+</body>
+</html>
